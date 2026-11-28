@@ -36,7 +36,7 @@ grant role reporter to user "juan.valdes";
 alter user "juan.valdes" set
     default_role = transformer
     default_warehouse = transforming_wh
-    rsa_public_key = <RSA_PUBLIC_KEY>;
+    rsa_public_key = '<RSA_PUBLIC_KEY>';
 
 -- 7. comprobaciones
 desc user "juan.valdes";
