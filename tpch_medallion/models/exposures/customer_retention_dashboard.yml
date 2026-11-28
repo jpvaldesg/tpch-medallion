@@ -1,0 +1,17 @@
+version: 2
+
+exposures:
+  - name: customer_retention_dashboard
+    label: Customer Retention Dashboard
+    type: dashboard
+    maturity: medium
+    description: >
+      Dashboard for marketing and key account managers to prioritise retention and activation actions.
+      It answers: which high value customers are at risk, which active customers are overdue compared
+      with their own purchase rhythm (recency ratio), which customers never purchased and should be
+      activated, and how value, preferences and service experience differ across segments and regions.
+    depends_on:
+      - ref('marketing__customer_360')
+    owner:
+      name: Marketing team
+      email: marketing@company.com

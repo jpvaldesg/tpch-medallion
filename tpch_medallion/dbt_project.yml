@@ -32,6 +32,9 @@ models:
       +schema: gold
       +materialized: table
       +tags: ['gold']
+      # gold is the contract with consumers: only gold tables are readable by the reporter role
+      +grants:
+        select: ['reporter']
 
 seeds:
   tpch_medallion:

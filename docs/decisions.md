@@ -21,6 +21,7 @@ Each entry states the decision, why it was taken and what would change in a prod
 
 - **Decision**: permissions are granted to roles, not to people. `transformer` builds all layers; `reporter` will only read Gold.
 - **Why**: Gold is the contract with the consumer. Consumers never depend on Bronze or Silver, so those layers can change without breaking dashboards.
+- **Implementation**: privileges are managed as code. dbt grants `select` on every Gold table to `reporter` each time it is built (`+grants` in `dbt_project.yml`); the setup script only grants usage on the schemas. `reporter` can see that Bronze and Silver exist but cannot read them. Note: Snowflake activates all of a user's roles as secondary roles by default, so a user holding both `transformer` and `reporter` keeps transformer privileges; to verify the reporter scope use `use secondary roles none`. Real consumers (BI users, the BI service account) are granted only `reporter`.
 - **Production**: one role per consumer group, masking / row access policies for sensitive data.
 
 ## 4. Environment isolation through schema naming
@@ -80,6 +81,11 @@ Each entry states the decision, why it was taken and what would change in a prod
 - **Decision**: a star schema at order line grain (`fct_order_lines` with customer, part, supplier and date dimensions) and, on top of it, a `customer_360` table with one row per customer.
 - **Why**: the star is the flexible, reusable base; the 360 is the consolidated view for marketing / CRM and key account managers, ready to use without joins.
 - **Consumer and decisions**: who to retain (high value and long time without purchasing), where to reduce discounts (high discount, low margin), which segments and regions to prioritise, and how to activate the one third of customers who never purchased.
+
+## 12b. Consumers declared as exposures
+
+- **Decision**: the marketing dashboard is declared as a dbt exposure that depends on `marketing__customer_360`.
+- **Why**: the lineage does not end in a table but in a business decision with an owner. Any change upstream (e.g. in `fct_order_lines`) shows its impact on the dashboard before it is merged, and `dbt build --select +exposure:customer_retention_dashboard` builds exactly what the dashboard needs.
 
 ## 13. Churn as a business rule, not a predictive model
 
