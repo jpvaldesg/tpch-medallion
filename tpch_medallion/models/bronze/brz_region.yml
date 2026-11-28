@@ -1,0 +1,15 @@
+version: 2
+
+models:
+  - name: brz_region
+    description: >
+      Raw copy of the commercial regions from the order management system, landed as-is.
+      It decouples the platform from the upstream system and allows Silver and Gold
+      to be rebuilt without querying the source again.
+    columns:
+      - name: _loaded_at
+        description: Timestamp when the row was loaded into Bronze.
+      - name: _source_name
+        description: Source table the row was copied from.
+      - name: _dbt_invocation_id
+        description: Identifier of the dbt run that loaded the row.

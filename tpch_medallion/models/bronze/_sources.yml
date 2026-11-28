@@ -1,0 +1,219 @@
+version: 2
+
+sources:
+  - name: tpch_sf1
+    description: >
+      Operational order management system of the wholesale business. It records the
+      customer and supplier master data, the parts catalog, supplier offers and the
+      full sales order lifecycle. Owned by an upstream team and shared read-only:
+      the data platform does not control its structure or availability, which is why
+      every table is landed in Bronze before any transformation.
+    database: snowflake_sample_data
+    schema: tpch_sf1
+
+    tables:
+      - name: region
+        description: Commercial regions used to group countries for reporting.
+        columns:
+          - name: r_regionkey
+            description: Region identifier.
+            data_tests:
+              - unique
+              - not_null
+          - name: r_name
+            description: Region name (e.g. EUROPE, ASIA).
+          - name: r_comment
+            description: Free-text comment entered in the source system. No analytical use.
+
+      - name: nation
+        description: Countries where customers and suppliers operate. Each country belongs to one region.
+        columns:
+          - name: n_nationkey
+            description: Country identifier.
+            data_tests:
+              - unique
+              - not_null
+          - name: n_name
+            description: Country name.
+          - name: n_regionkey
+            description: Region the country belongs to. References region.r_regionkey.
+          - name: n_comment
+            description: Free-text comment entered in the source system. No analytical use.
+
+      - name: customer
+        description: Customer master data, including country and market segment.
+        columns:
+          - name: c_custkey
+            description: Customer identifier.
+            data_tests:
+              - unique
+              - not_null
+          - name: c_name
+            description: Customer name.
+          - name: c_address
+            description: Customer postal address.
+          - name: c_nationkey
+            description: Country of the customer. References nation.n_nationkey.
+          - name: c_phone
+            description: Customer phone number, including country prefix.
+          - name: c_acctbal
+            description: >
+              Customer account balance as reported by the source system. Can be negative.
+              Its calculation is not documented by the source owner and it cannot be
+              reconciled with sales transactions, so it is not used to build metrics.
+          - name: c_mktsegment
+            description: Market segment the customer is assigned to (e.g. AUTOMOBILE, BUILDING).
+          - name: c_comment
+            description: Free-text comment entered in the source system. No analytical use.
+
+      - name: supplier
+        description: Supplier master data, including country.
+        columns:
+          - name: s_suppkey
+            description: Supplier identifier.
+            data_tests:
+              - unique
+              - not_null
+          - name: s_name
+            description: Supplier name.
+          - name: s_address
+            description: Supplier postal address.
+          - name: s_nationkey
+            description: Country of the supplier. References nation.n_nationkey.
+          - name: s_phone
+            description: Supplier phone number, including country prefix.
+          - name: s_acctbal
+            description: >
+              Supplier account balance as reported by the source system. Can be negative.
+              Its calculation is not documented by the source owner and it cannot be
+              reconciled with purchasing transactions, so it is not used to build metrics.
+          - name: s_comment
+            description: Free-text comment entered in the source system. No analytical use.
+
+      - name: part
+        description: Product catalog of the parts the business sells, with brand, type, packaging and list price.
+        columns:
+          - name: p_partkey
+            description: Part identifier.
+            data_tests:
+              - unique
+              - not_null
+          - name: p_name
+            description: Part commercial name.
+          - name: p_mfgr
+            description: Manufacturer of the part (e.g. Manufacturer#1).
+          - name: p_brand
+            description: Brand of the part (e.g. Brand#13).
+          - name: p_type
+            description: >
+              Composite product type made of three words: class, finish and material
+              (e.g. ECONOMY ANODIZED STEEL).
+          - name: p_size
+            description: Size of the part.
+          - name: p_container
+            description: >
+              Composite packaging made of two words: container size and container type
+              (e.g. JUMBO CAN).
+          - name: p_retailprice
+            description: List price of the part.
+          - name: p_comment
+            description: Free-text comment entered in the source system. No analytical use.
+
+      - name: partsupp
+        description: >
+          Supplier offers: which supplier can provide each part, at what cost and
+          with how much available stock. One row per part and supplier.
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns:
+                  - ps_partkey
+                  - ps_suppkey
+        columns:
+          - name: ps_partkey
+            description: Part offered. References part.p_partkey.
+          - name: ps_suppkey
+            description: Supplier making the offer. References supplier.s_suppkey.
+          - name: ps_availqty
+            description: Quantity currently available from this supplier.
+          - name: ps_supplycost
+            description: >
+              Current unit cost the business pays this supplier for the part. It is the
+              current value, not the cost at the time of each historical order.
+          - name: ps_comment
+            description: Free-text comment entered in the source system. No analytical use.
+
+      - name: orders
+        description: Sales order headers, with customer, order date, status, priority and total amount.
+        columns:
+          - name: o_orderkey
+            description: Sales order identifier.
+            data_tests:
+              - unique
+              - not_null
+          - name: o_custkey
+            description: Customer who placed the order. References customer.c_custkey.
+          - name: o_orderstatus
+            description: >
+              Fulfilment status of the order: F = fulfilled (all lines closed),
+              O = open (all lines open), P = partially fulfilled.
+          - name: o_totalprice
+            description: Order total after discounts and including taxes, as calculated by the source system.
+          - name: o_orderdate
+            description: Date the order was placed.
+          - name: o_orderpriority
+            description: >
+              Composite priority made of a rank and a label
+              (1-URGENT, 2-HIGH, 3-MEDIUM, 4-NOT SPECIFIED, 5-LOW).
+          - name: o_clerk
+            description: Sales clerk who handled the order (e.g. Clerk#000000951).
+          - name: o_shippriority
+            description: Shipping priority assigned to the order.
+          - name: o_comment
+            description: Free-text comment entered in the source system. No analytical use.
+
+      - name: lineitem
+        description: >
+          Sales order lines. One row per part sold within an order, with quantity,
+          pricing, discount, tax, supplier, shipping dates and return status.
+        data_tests:
+          - dbt_utils.unique_combination_of_columns:
+              arguments:
+                combination_of_columns:
+                  - l_orderkey
+                  - l_linenumber
+        columns:
+          - name: l_orderkey
+            description: Sales order the line belongs to. References orders.o_orderkey.
+          - name: l_partkey
+            description: Part sold. References part.p_partkey.
+          - name: l_suppkey
+            description: Supplier that provides the part for this line. References supplier.s_suppkey.
+          - name: l_linenumber
+            description: Line number within the order.
+          - name: l_quantity
+            description: Quantity of units sold.
+          - name: l_extendedprice
+            description: Gross line amount before discount and tax (quantity × unit price).
+          - name: l_discount
+            description: Discount rate applied to the line, as a fraction (0.05 = 5%).
+          - name: l_tax
+            description: Tax rate applied to the line, as a fraction (0.08 = 8%).
+          - name: l_returnflag
+            description: >
+              Return status of the line: R = returned, A = accepted (delivered and kept),
+              N = not applicable yet (not yet received by the customer).
+          - name: l_linestatus
+            description: "Line status: F = closed (shipped), O = open (pending shipment)."
+          - name: l_shipdate
+            description: Date the line was shipped.
+          - name: l_commitdate
+            description: Delivery date committed to the customer.
+          - name: l_receiptdate
+            description: Date the customer received the line.
+          - name: l_shipinstruct
+            description: Delivery instructions for the shipment.
+          - name: l_shipmode
+            description: Transport mode used for the shipment (e.g. AIR, TRUCK, SHIP).
+          - name: l_comment
+            description: Free-text comment entered in the source system. No analytical use.

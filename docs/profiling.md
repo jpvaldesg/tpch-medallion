@@ -1,66 +1,66 @@
-# Profiling del dataset TPC-H SF1
+# Source profiling — order management system
 
-Fuente: `SNOWFLAKE_SAMPLE_DATA.TPCH_SF1` (share de solo lectura).
+Source: `SNOWFLAKE_SAMPLE_DATA.TPCH_SF1` (read-only share).
 Queries: [`tpch_medallion/analyses/profiling_tpch.sql`](../tpch_medallion/analyses/profiling_tpch.sql).
-Ejecutado con el rol `transformer` sobre el warehouse `transforming_wh` (XS).
+Run on 2026-11-28 with the `transformer` role on the `transforming_wh` warehouse.
 
-## Resultados
+## Findings
 
-### Volumen
+### Volume
 
-| Tabla | Filas |
+| Table | Rows |
 |---|---:|
 | region | 5 |
 | nation | 25 |
-| customer | 150.000 |
-| supplier | 10.000 |
-| part | 200.000 |
-| partsupp | 800.000 |
-| orders | 1.500.000 |
-| lineitem | 6.001.215 |
+| customer | 150,000 |
+| supplier | 10,000 |
+| part | 200,000 |
+| partsupp | 800,000 |
+| orders | 1,500,000 |
+| lineitem | 6,001,215 |
 
-### Calidad
+### Quality
 
-- **Claves primarias**: sin duplicados en `orders`, `customer`, `lineitem` (`l_orderkey` + `l_linenumber`) ni `partsupp` (`ps_partkey` + `ps_suppkey`).
-- **Textos**: sin espacios sobrantes en los campos revisados.
-- **Clientes sin pedidos**: 50.004 de 150.000 (~1/3), coherente con el diseño del benchmark.
+- **Primary keys**: no duplicates in `orders`, `customer`, `lineitem` (`l_orderkey` + `l_linenumber`) or `partsupp` (`ps_partkey` + `ps_suppkey`).
+- **Text fields**: no leading or trailing spaces in the fields checked.
+- **Customers without orders**: 50,004 out of 150,000 (about one third) have never placed an order.
 
-### Fechas
+### Dates
 
-| Campo | Mínimo | Máximo |
+| Field | Min | Max |
 |---|---|---|
 | `o_orderdate` | 1992-01-01 | 1998-08-02 |
 | `l_shipdate` | 1992-01-02 | 1998-12-01 |
 | `l_receiptdate` | 1992-01-04 | 1998-12-31 |
 
-### Códigos
+### Codes
 
-| Campo | Valores | Distribución |
+| Field | Values | Distribution |
 |---|---|---|
-| `o_orderstatus` | F, O, P | F 729.413 · O 732.044 · P 38.543 |
-| `o_orderpriority` | 1-URGENT, 2-HIGH, 3-MEDIUM, 4-NOT SPECIFIED, 5-LOW | ~300.000 cada uno |
-| `l_returnflag` × `l_linestatus` | A-F, N-F, N-O, R-F | A-F 1.478.493 · N-F 38.854 · N-O 3.004.998 · R-F 1.478.870 |
-| `l_shipmode` | AIR, FOB, MAIL, RAIL, REG AIR, SHIP, TRUCK | ~857.000 cada uno |
-| `c_mktsegment` | AUTOMOBILE, BUILDING, FURNITURE, HOUSEHOLD, MACHINERY | ~30.000 cada uno |
+| `o_orderstatus` | F, O, P | F 729,413 · O 732,044 · P 38,543 |
+| `o_orderpriority` | 1-URGENT, 2-HIGH, 3-MEDIUM, 4-NOT SPECIFIED, 5-LOW | ~300,000 each |
+| `l_returnflag` × `l_linestatus` | A-F, N-F, N-O, R-F | A-F 1,478,493 · N-F 38,854 · N-O 3,004,998 · R-F 1,478,870 |
+| `l_shipmode` | AIR, FOB, MAIL, RAIL, REG AIR, SHIP, TRUCK | ~857,000 each |
+| `c_mktsegment` | AUTOMOBILE, BUILDING, FURNITURE, HOUSEHOLD, MACHINERY | ~30,000 each |
 
-### Campos compuestos
+### Composite fields
 
-- `p_type`: tres palabras (p. ej. `ECONOMY ANODIZED STEEL`, `SMALL POLISHED NICKEL`) → clase, acabado y material.
-- `p_container`: dos palabras (p. ej. `JUMBO CAN`, `MED DRUM`) → tamaño y tipo de envase.
-- `o_orderpriority`: número + etiqueta (`1-URGENT`) → rango numérico y descripción.
+- `p_type`: three words (e.g. `ECONOMY ANODIZED STEEL`, `SMALL POLISHED NICKEL`) → class, finish and material.
+- `p_container`: two words (e.g. `JUMBO CAN`, `MED DRUM`) → size and container type.
+- `o_orderpriority`: number + label (`1-URGENT`) → priority rank and description.
 
-## Conclusiones para el diseño
+## Design implications
 
-1. **El dataset es sintético y está limpio**: sin duplicados, sin espacios sobrantes. Silver no resuelve problemas de calidad, sino de **usabilidad y semántica**: nombres crípticos (`c_`, `o_`, `l_`), códigos de una letra, campos compuestos y métricas sin calcular. No se inventan problemas de calidad.
-2. **Los tests de unicidad se mantienen** aunque hoy no haya duplicados: documentan el grain y protegen frente a cambios futuros de la fuente.
-3. **Decodificación vía seeds**: `o_orderstatus`, `l_returnflag` y `l_linestatus` tienen pocos valores estables → tablas de mapeo versionadas, no `case` repetidos.
-4. **Descomposición en Silver**: `p_type`, `p_container` y `o_orderpriority` se separan en atributos para poder filtrar y agrupar en el BI.
-5. **`dim_date`**: rango 1992-01-01 a 1998-12-31, que cubre fecha de pedido, envío, compromiso y recepción.
-6. **Clientes sin pedidos**: `dim_customer` se construye desde clientes, no desde pedidos, para no perder un tercio de la base (útil para preguntas de clientes inactivos).
-7. **Combinaciones de estado de línea**: `R` y `A` solo aparecen con `l_linestatus = F` → candidata a test de regla de negocio.
+1. **The source is clean**: no duplicates, no untrimmed text. Silver does not fix data quality issues; it solves **usability and semantics**: cryptic column names (`c_`, `o_`, `l_`), one-letter codes, composite fields and metrics that are not calculated. No quality issues are invented.
+2. **Uniqueness tests are kept** even though there are no duplicates today: they document the grain and protect against future changes in the source.
+3. **Decoding through seeds**: `o_orderstatus`, `l_returnflag` and `l_linestatus` have few, stable values → versioned mapping tables instead of `case` statements repeated across models.
+4. **Splitting in Silver**: `p_type`, `p_container` and `o_orderpriority` are split into attributes so they can be filtered and grouped in BI.
+5. **`dim_date`**: from 1992-01-01 to 1998-12-31, covering order, ship, commit and receipt dates.
+6. **Customers without orders**: `dim_customer` is built from the customer master data, not from orders, so one third of the customer base is not lost (relevant for activation and inactive-customer analysis).
+7. **Line status combinations**: `R` (returned) and `A` (accepted) only appear with `l_linestatus = F` (closed) → candidate for a business rule test.
 
-## Pendiente de verificar
+## Pending checks
 
-- Que `p_type` tenga siempre 3 palabras y `p_container` siempre 2 (query de conteo de palabras).
-- Valores de `l_shipinstruct`.
-- Reglas de TPC-H: `o_totalprice` = suma de líneas con descuento e impuesto; `o_orderstatus` coherente con el `l_linestatus` de sus líneas.
+- `p_type` always has 3 words and `p_container` always has 2 (word count queries).
+- Values of `l_shipinstruct`.
+- Business rules: `o_totalprice` equals the sum of its lines with discount and tax; `o_orderstatus` is consistent with the `l_linestatus` of its lines.

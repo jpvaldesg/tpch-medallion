@@ -1,12 +1,12 @@
 /*
-    profiling inicial de snowflake_sample_data.tpch_sf1
-    objetivo: verificar volumenes, unicidad de claves, rangos de fechas,
-    valores de codigos y formatos antes de disenar silver y gold.
-    se ejecuta manualmente en una worksheet (rol transformer).
-    resultados y conclusiones: docs/profiling.md
+    initial profiling of the order management system source (tpch_sf1).
+    goal: check volumes, primary key uniqueness, date ranges, code values
+    and text formats before designing silver and gold.
+    run manually in a snowflake worksheet with the transformer role.
+    findings: docs/profiling.md
 */
 
--- 1. volumen por tabla
+-- 1. row count per table
 select 'region' as table_name, count(*) as n_rows from snowflake_sample_data.tpch_sf1.region
 union all
 select 'nation' as table_name, count(*) as n_rows from snowflake_sample_data.tpch_sf1.nation
@@ -23,7 +23,7 @@ select 'orders' as table_name, count(*) as n_rows from snowflake_sample_data.tpc
 union all
 select 'lineitem' as table_name, count(*) as n_rows from snowflake_sample_data.tpch_sf1.lineitem;
 
--- 2. unicidad de claves primarias (todas deberian dar 0)
+-- 2. primary key uniqueness (all should return 0)
 with
 
 dup_orders as (
@@ -74,7 +74,7 @@ cross join dup_customers as dcu
 cross join dup_lineitems as dli
 cross join dup_partsupp as dps;
 
--- 3. rango de fechas
+-- 3. date ranges
 select
     min(o_orderdate) as min_order_date,
     max(o_orderdate) as max_order_date
@@ -89,7 +89,7 @@ select
     max(l_receiptdate) as max_receipt_date
 from snowflake_sample_data.tpch_sf1.lineitem;
 
--- 4. valores de los codigos (candidatos a seeds de decodificacion)
+-- 4. code values (candidates for decoding seeds)
 select
     o_orderstatus,
     count(*) as n_rows
@@ -133,7 +133,7 @@ from snowflake_sample_data.tpch_sf1.customer
 group by c_mktsegment
 order by c_mktsegment;
 
--- 5. campos compuestos (candidatos a descomponer en silver)
+-- 5. composite fields (candidates to split in silver)
 select
     p_type,
     array_size(split(p_type, ' ')) as n_words,
@@ -165,7 +165,7 @@ from snowflake_sample_data.tpch_sf1.part
 group by n_words_container
 order by n_words_container;
 
--- 6. espacios sobrantes y nulos en textos
+-- 6. untrimmed spaces and nulls in text fields
 select
     count_if(c_name != trim(c_name)) as untrimmed_names,
     count_if(c_mktsegment != trim(c_mktsegment)) as untrimmed_segments,
@@ -177,7 +177,7 @@ select
     count_if(l_comment is null) as null_comments
 from snowflake_sample_data.tpch_sf1.lineitem;
 
--- 7. clientes sin pedidos
+-- 7. customers without orders
 select count(*) as customers_without_orders
 from snowflake_sample_data.tpch_sf1.customer as cst
 where not exists (
