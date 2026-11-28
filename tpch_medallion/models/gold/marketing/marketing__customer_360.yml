@@ -1,0 +1,160 @@
+version: 2
+
+models:
+  - name: marketing__customer_360
+    description: >
+      Customer 360 for marketing, CRM and key account managers. Grain: one row per customer,
+      including customers who never placed an order. It consolidates profile, segmentation,
+      recency and frequency, activity in the last 12 and 6 months and whole-history value,
+      preferences and service experience, ready to use without joins.
+      Every time-based metric is calculated against a reference date: the last order date in the data,
+      not today. Margin-based value metrics exclude returned lines, because the margin of a returned
+      line is never realised. Ratios are calculated per customer: do not average them across customers;
+      recalculate them from their components in the order line fact instead.
+      Presentation: amounts rounded to 2 decimals, ratios to 4 decimals (0.1234 = 12.34%), days to 1 decimal.
+      Typical uses: retention campaigns (high value customers at risk), discount policy review
+      (high discount, low margin), activation of customers who never purchased.
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('dim_customer')
+    columns:
+      # profile
+      - name: customer_key
+        description: Surrogate key of the customer.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: customer_id
+        description: Customer identifier in the order management system.
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_name
+        description: Customer name.
+      - name: market_segment
+        description: Market segment the customer is assigned to.
+      - name: nation_name
+        description: Country of the customer.
+      - name: region_name
+        description: Commercial region of the customer.
+      - name: first_order_date
+        description: Date of the customer's first order. Null if the customer never purchased.
+      - name: customer_tenure_months
+        description: Months between the first order and the reference date (minimum 1). Null if the customer never purchased.
+
+      # segmentation
+      - name: customer_status
+        description: >
+          Lifecycle status based on days since the last order. Thresholds come from the distribution of
+          days between consecutive orders: Active (up to 200 days, ~p75), At risk (201 to 450 days),
+          Churned (more than 450 days, ~p95), Never purchased (no orders).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Active', 'At risk', 'Churned', 'Never purchased']
+      - name: value_tier_last_12m
+        description: >
+          Value tier by gross margin in the last 12 months (returned lines excluded), among customers who
+          purchased in that period: High (top 20%), Medium (next 30%), Low (remaining 50%). Customers without
+          purchases in the period are No recent purchases. The 12-month window is deliberately longer than
+          the at-risk threshold (200 days), so combined with customer_status it identifies retention
+          priorities (e.g. high value customers at risk).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['High', 'Medium', 'Low', 'No recent purchases']
+
+      # recency and frequency
+      - name: last_order_date
+        description: Date of the customer's last order. Null if the customer never purchased.
+      - name: days_since_last_order
+        description: Days between the last order and the reference date (recency).
+      - name: avg_days_between_orders
+        description: >
+          Average days between consecutive orders while the customer was purchasing (first to last order).
+          It does not include the time since the last order: comparing both shows whether the customer
+          has stopped following their usual rhythm. Null for customers with fewer than two orders.
+      - name: recency_ratio
+        description: >
+          Personalised churn signal: days since the last order divided by the customer's average days
+          between orders, i.e. how many of their own usual purchase intervals have passed without buying.
+          1 means the next purchase is due now; 3 means three usual intervals without purchasing.
+          Unlike the fixed thresholds of customer_status (the same for everyone), it adapts to each
+          customer's rhythm: 120 days without purchasing is a strong signal for a customer who usually buys
+          every month, and normal for one who buys twice a year. Use it to rank customers within a status
+          (e.g. the most overdue Active customers) or to trigger early retention actions.
+          Null for customers with fewer than two orders, who have no usual interval to compare with.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+
+      # last 12 months
+      - name: orders_last_12m
+        description: Orders placed in the 12 months before the reference date.
+      - name: net_revenue_last_12m
+        description: Net revenue in the 12 months before the reference date, including lines later returned.
+      - name: gross_margin_last_12m
+        description: Gross margin in the 12 months before the reference date, excluding returned lines. Basis of the value tier.
+      - name: favorite_part_type_class_last_12m
+        description: Product class the customer bought the most units of in the last 12 months. Null without purchases in the period.
+      - name: favorite_part_material_last_12m
+        description: Product material the customer bought the most units of in the last 12 months. Null without purchases in the period.
+      - name: favorite_brand_last_12m
+        description: Brand the customer bought the most units of in the last 12 months. Null without purchases in the period.
+
+      # last 6 months
+      - name: orders_last_6m
+        description: Orders placed in the 6 months before the reference date.
+      - name: net_revenue_last_6m
+        description: Net revenue in the 6 months before the reference date, including lines later returned.
+      - name: gross_margin_last_6m
+        description: Gross margin in the 6 months before the reference date, excluding returned lines.
+      - name: favorite_part_type_class_last_6m
+        description: Product class the customer bought the most units of in the last 6 months. Null without purchases in the period.
+      - name: favorite_part_material_last_6m
+        description: Product material the customer bought the most units of in the last 6 months. Null without purchases in the period.
+      - name: favorite_brand_last_6m
+        description: Brand the customer bought the most units of in the last 6 months. Null without purchases in the period.
+
+      # whole history: value
+      - name: total_orders
+        description: Number of orders placed by the customer.
+      - name: total_net_revenue
+        description: Total revenue after discount and before tax, including lines later returned (sales as invoiced).
+      - name: returned_net_revenue
+        description: Net revenue of the lines the customer returned. total_net_revenue minus this value is the revenue the customer kept.
+      - name: historical_clv
+        description: >
+          Historical customer lifetime value: gross margin generated by the customer to date, excluding
+          returned lines. It is a fact, not a projection. A projected CLV would require a probabilistic model
+          (e.g. BG/NBD + Gamma-Gamma), because the expected remaining lifetime differs by customer.
+      - name: gross_margin_pct
+        description: Gross margin over net revenue of everything sold to the customer (pricing quality, before returns).
+      - name: avg_order_value
+        description: Net revenue per order.
+      - name: avg_discount_rate
+        description: Discount amount over gross amount (discount rate weighted by amount).
+
+      # whole history: preferences
+      - name: favorite_part_type_class
+        description: Product class the customer bought the most units of. Ties broken by revenue, then alphabetically.
+      - name: favorite_part_material
+        description: Product material the customer bought the most units of.
+      - name: favorite_brand
+        description: Brand the customer bought the most units of.
+
+      # whole history: service experience
+      - name: late_delivery_rate
+        description: Share of the customer's order lines received after the committed date.
+      - name: return_rate
+        description: >
+          Share of resolved order lines (returned or accepted) that were returned.
+          Lines still pending receipt are excluded because their outcome is unknown.
