@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: dim_date
+    description: >
+      Calendar dimension. One row per day. It plays four roles in the order line fact:
+      order date, ship date, commit date and receipt date.
+    columns:
+      - name: date_key
+        description: Date key in YYYYMMDD format. Joins to every date key of the fact tables.
+        data_tests:
+          - unique
+          - not_null
+      - name: calendar_date
+        description: Calendar date.
+        data_tests:
+          - unique
+          - not_null
+      - name: calendar_year
+        description: Year.
+      - name: calendar_quarter
+        description: Quarter of the year (1 to 4).
+      - name: calendar_month
+        description: Month of the year (1 to 12).
+      - name: month_name
+        description: Abbreviated month name (e.g. Jan).
+      - name: year_month
+        description: Year and month as an integer in YYYYMM format (e.g. 199201), for monthly reporting and sorting.
+      - name: first_day_of_month
+        description: First day of the month the date belongs to.
+      - name: last_day_of_month
+        description: Last day of the month the date belongs to.
+      - name: iso_week
+        description: ISO week of the year.
+      - name: day_of_week
+        description: ISO day of the week (1 = Monday, 7 = Sunday).
+      - name: day_name
+        description: Abbreviated day name (e.g. Mon).
+      - name: is_weekend
+        description: True for Saturdays and Sundays.

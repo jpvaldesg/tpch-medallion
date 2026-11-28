@@ -94,3 +94,32 @@ Each entry states the decision, why it was taken and what would change in a prod
   - `warn` when the change is a legitimate business evolution that must be reviewed but must not stop the load: a new market segment.
 - **Why**: a strict gate on everything blocks the platform for normal business changes; a tolerant gate on everything lets errors through. The tax range is deliberately wider than current values (0–25%) to allow regulatory changes while catching input errors such as 0.8 instead of 0.08. The discount range only rejects impossible values (outside 0–100%), because extreme commercial discounts are legitimate.
 
+
+## 15. Gold star schema design
+
+- **Grain**: `fct_order_lines` has one row per sales order line. It is the most detailed grain available, so any aggregation (order, customer, month, product) can be derived from it without losing information.
+- **No separate order fact**: order header attributes (customer, order date, status, priority) are carried down to each line. Orders are counted with `count(distinct order_id)`. One fact less to maintain and reconcile.
+- **Surrogate keys**: dimensions use a hashed surrogate key (`dbt_utils.generate_surrogate_key`) of the natural key. The fact derives the same keys from its natural keys, so it does not need to join the dimensions to get them. Relationship tests guarantee that every key in the fact exists in its dimension.
+- **Why surrogate keys without history (yet)**: today the key is 1:1 with the natural id. It is kept because it is the contract between the fact and its dimensions: if history (SCD type 2) or a second source is added, only the way the key is generated inside the dimension changes, and no consumer is affected. Adding it later would force every BI model, relationship and query built on the natural id to migrate. The natural id is also kept in each dimension so analysts can search by the identifier the business knows. Implementation details of SCD2 are pending review.
+- **No "unknown" member**: referential integrity is enforced with `error` tests in Silver and Gold, so orphan keys cannot reach the fact. An unknown member would only hide a problem that the tests already stop.
+- **Date keys in `YYYYMMDD` format**: readable, sortable and the same in every fact. `dim_date` plays four roles (order, ship, commit and receipt dates).
+- **Star, not snowflake**: country and region are denormalised into the customer and supplier dimensions to reduce joins for BI users. Consistency is guaranteed because both are built from the same conformed `slv_geography`.
+- **Additive measures only**: flags are stored as 0/1 and ratios (late delivery rate, margin %) are not stored. They must be calculated as `sum(numerator) / sum(denominator)`: averaging ratios across segments gives wrong results.
+- **Account balances are excluded from Gold**: they stay in Silver as descriptive attributes, but are not exposed to consumers to prevent their use as metrics.
+
+## 16. Full rebuilds instead of incremental models (for now)
+
+- **Decision**: every model, including the order line fact, is rebuilt in full on each run.
+- **Why**:
+  - The source has no reliable change indicator (no `updated_at` or change log). Order lines change after they are created (open → closed, accepted → returned), so an incremental model based on order date would miss those updates and silently diverge from the source.
+  - At the current volume a full rebuild takes minutes on an XS warehouse; incremental logic would add complexity and risk without a measurable gain.
+- **Production**: incremental loading once volume or cost justify it and the source exposes changes:
+  - Bronze loaded incrementally from a change column or CDC stream.
+  - The fact as an incremental model with `merge` on `order_id` + `line_number`, reprocessing a lookback window long enough to capture late status changes (e.g. the last months of orders), plus a periodic full refresh to correct any drift.
+  - Alternatively, `delete+insert` by closed period, so each run rewrites complete periods and is idempotent.
+
+## Backlog — improvements considered, not yet implemented
+
+- **Append-only Bronze to keep the full history of the source.** Each load appends a complete copy of the source (incremental, `append` strategy, protected with `full_refresh: false`) and Silver keeps only the latest load. Nothing is lost when statuses change (e.g. accepted → returned), any past state can be reconstructed by comparing loads, and records deleted in the source disappear from Silver because they are not in the latest load. Alternative with less storage: dbt snapshots storing only changed rows with validity dates. Today Bronze is rebuilt in full, so status history is overwritten: the current use case does not need it, but history that is not captured cannot be recovered later.
+- **Time windows for BI (MTD, YTD, rolling 3 / 12 months).** Belong to the semantic layer (Power BI time intelligence or dbt Semantic Layer cumulative metrics). If needed in the model: offset columns in `dim_date` relative to a reference date, or a separate period bridge table in Gold (different grain, never inside `dim_date`).
+- **SCD type 2 for customer attributes** (e.g. market segment changes), with the surrogate key generated from the customer id and the version start date. Implementation to be reviewed.

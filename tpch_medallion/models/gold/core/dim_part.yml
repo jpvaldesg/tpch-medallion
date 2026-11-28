@@ -1,0 +1,42 @@
+version: 2
+
+models:
+  - name: dim_part
+    description: >
+      Part dimension. One row per part in the catalog, with brand, manufacturer, product type
+      (class, finish, material), size, packaging and list price.
+    columns:
+      - name: part_key
+        description: Surrogate key of the part.
+        data_tests:
+          - unique
+          - not_null
+      - name: part_id
+        description: Part identifier in the order management system.
+        data_tests:
+          - unique
+          - not_null
+      - name: part_name
+        description: Part commercial name.
+      - name: manufacturer
+        description: Manufacturer of the part.
+      - name: brand
+        description: Brand of the part.
+      - name: part_type
+        description: Full product type (class, finish and material).
+      - name: part_type_class
+        description: Product class (e.g. ECONOMY, PROMO, STANDARD).
+      - name: part_type_finish
+        description: Product finish (e.g. ANODIZED, POLISHED).
+      - name: part_type_material
+        description: Product material (e.g. STEEL, BRASS, COPPER).
+      - name: part_size
+        description: Size of the part. Numeric, so it can be sorted and bucketed.
+      - name: container
+        description: Full packaging (size and type).
+      - name: container_size
+        description: Packaging size (e.g. SM, MED, LG, JUMBO, WRAP).
+      - name: container_type
+        description: Packaging type (e.g. BOX, CAN, JAR).
+      - name: retail_price
+        description: List price of the part.

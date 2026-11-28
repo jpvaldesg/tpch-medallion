@@ -37,3 +37,9 @@ seeds:
   tpch_medallion:
     +schema: silver
     +tags: ['silver']
+
+vars:
+  # calendar range covered by dim_date (end date is exclusive).
+  # must cover every business date: order, ship, commit and receipt dates.
+  calendar_start_date: '1992-01-01'
+  calendar_end_date: '1999-01-01'

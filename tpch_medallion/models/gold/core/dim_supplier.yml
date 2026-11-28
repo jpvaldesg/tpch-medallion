@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: dim_supplier
+    description: >
+      Supplier dimension. One row per supplier, with country and region.
+      The account balance is deliberately excluded: it cannot be reconciled with transactions.
+    columns:
+      - name: supplier_key
+        description: Surrogate key of the supplier.
+        data_tests:
+          - unique
+          - not_null
+      - name: supplier_id
+        description: Supplier identifier in the order management system.
+        data_tests:
+          - unique
+          - not_null
+      - name: supplier_name
+        description: Supplier name.
+      - name: nation_name
+        description: Country of the supplier.
+        data_tests:
+          - not_null
+      - name: region_name
+        description: Commercial region of the supplier.
+        data_tests:
+          - not_null

@@ -1,0 +1,36 @@
+version: 2
+
+models:
+  - name: dim_customer
+    description: >
+      Customer dimension. One row per customer, with market segment, country and region.
+      Built from the customer master data, so it includes customers who never placed an order.
+      The account balance is deliberately excluded: it cannot be reconciled with transactions
+      and must not be used as a metric.
+    columns:
+      - name: customer_key
+        description: Surrogate key of the customer.
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: Customer identifier in the order management system.
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_name
+        description: Customer name.
+      - name: customer_address
+        description: Customer postal address.
+      - name: customer_phone
+        description: Customer phone number, including country prefix.
+      - name: market_segment
+        description: Market segment the customer is assigned to.
+      - name: nation_name
+        description: Country of the customer.
+        data_tests:
+          - not_null
+      - name: region_name
+        description: Commercial region of the customer.
+        data_tests:
+          - not_null
