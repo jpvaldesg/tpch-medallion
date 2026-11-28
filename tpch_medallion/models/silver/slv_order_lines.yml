@@ -88,7 +88,7 @@ models:
       - name: ship_instructions
         description: Delivery instructions for the shipment.
       - name: ship_mode
-        description: Transport mode used for the shipment.
+        description: Transport mode used for the shipment (e.g. Air, Truck, Ship).
       - name: discount_amount
         description: Discount given on the line (gross_amount × discount_rate).
       - name: net_revenue

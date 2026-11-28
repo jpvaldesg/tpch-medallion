@@ -38,7 +38,7 @@ models:
                 values: [1, 2, 3, 4, 5]
                 quote: false
       - name: order_priority
-        description: Priority label (URGENT, HIGH, MEDIUM, NOT SPECIFIED, LOW).
+        description: Priority label (Urgent, High, Medium, Not specified, Low).
         data_tests:
           - not_null
       - name: clerk_id

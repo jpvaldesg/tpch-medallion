@@ -13,7 +13,7 @@ final as (
         trim(c_address) as customer_address,
         trim(c_phone) as customer_phone,
         c_nationkey as nation_id,
-        trim(c_mktsegment) as market_segment,
+        {{ sentence_case('c_mktsegment') }} as market_segment,
         cast(c_acctbal as number(12, 2)) as account_balance
     from customers
 )

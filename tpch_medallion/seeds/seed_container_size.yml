@@ -1,0 +1,25 @@
+version: 2
+
+seeds:
+  - name: seed_container_size
+    description: >
+      Packaging size codes used in the parts catalog, their business description and their order from
+      smallest to largest. Wrap is a packaging style rather than a size, so it has no rank.
+      Maintained as a versioned mapping so every model decodes and sorts sizes the same way.
+    config:
+      column_types:
+        container_size_code: varchar
+        container_size: varchar
+        container_size_rank: integer
+    columns:
+      - name: container_size_code
+        description: Size code as stored in the source system.
+        data_tests:
+          - unique
+          - not_null
+      - name: container_size
+        description: Business description of the size.
+        data_tests:
+          - not_null
+      - name: container_size_rank
+        description: Order of the size from smallest (1) to largest. Null for Wrap.

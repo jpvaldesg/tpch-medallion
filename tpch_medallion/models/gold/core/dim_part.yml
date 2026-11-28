@@ -25,18 +25,20 @@ models:
       - name: part_type
         description: Full product type (class, finish and material).
       - name: part_type_class
-        description: Product class (e.g. ECONOMY, PROMO, STANDARD).
+        description: Product class (e.g. Economy, Promo, Standard).
       - name: part_type_finish
-        description: Product finish (e.g. ANODIZED, POLISHED).
+        description: Product finish (e.g. Anodized, Polished).
       - name: part_type_material
-        description: Product material (e.g. STEEL, BRASS, COPPER).
+        description: Product material (e.g. Steel, Brass, Copper).
       - name: part_size
         description: Size of the part. Numeric, so it can be sorted and bucketed.
       - name: container
         description: Full packaging (size and type).
       - name: container_size
-        description: Packaging size (e.g. SM, MED, LG, JUMBO, WRAP).
+        description: Packaging size (Small, Medium, Large, Jumbo, Wrap).
+      - name: container_size_rank
+        description: Order of the packaging size from smallest (1) to largest, to sort sizes in BI. Null for Wrap.
       - name: container_type
-        description: Packaging type (e.g. BOX, CAN, JAR).
+        description: Packaging type (e.g. Box, Can, Jar).
       - name: retail_price
         description: List price of the part.

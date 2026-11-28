@@ -14,9 +14,9 @@ regions as (
 final as (
     select
         nat.n_nationkey as nation_id,
-        trim(nat.n_name) as nation_name,
+        initcap(trim(nat.n_name)) as nation_name,
         reg.r_regionkey as region_id,
-        trim(reg.r_name) as region_name
+        initcap(trim(reg.r_name)) as region_name
     from nations as nat
     inner join regions as reg
         on nat.n_regionkey = reg.r_regionkey

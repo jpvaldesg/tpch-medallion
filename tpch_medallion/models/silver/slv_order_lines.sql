@@ -42,8 +42,8 @@ renamed as (
         cast(lin.l_shipdate as date) as ship_date,
         cast(lin.l_commitdate as date) as commit_date,
         cast(lin.l_receiptdate as date) as receipt_date,
-        trim(lin.l_shipinstruct) as ship_instructions,
-        trim(lin.l_shipmode) as ship_mode,
+        {{ sentence_case('lin.l_shipinstruct') }} as ship_instructions,
+        {{ sentence_case('lin.l_shipmode') }} as ship_mode,
         pss.unit_supply_cost
     from order_lines as lin
     left outer join return_flags as rtf

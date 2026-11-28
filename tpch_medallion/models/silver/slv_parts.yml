@@ -12,7 +12,7 @@ models:
           - unique
           - not_null
       - name: part_name
-        description: Part commercial name.
+        description: Part commercial name, in title case.
       - name: manufacturer
         description: Manufacturer of the part.
       - name: brand
@@ -20,15 +20,15 @@ models:
       - name: part_type
         description: Full product type as defined in the catalog (class, finish and material).
       - name: part_type_class
-        description: Product class (e.g. ECONOMY, PROMO, STANDARD).
+        description: Product class (e.g. Economy, Promo, Standard).
         data_tests:
           - not_null
       - name: part_type_finish
-        description: Product finish (e.g. ANODIZED, POLISHED).
+        description: Product finish (e.g. Anodized, Polished).
         data_tests:
           - not_null
       - name: part_type_material
-        description: Product material (e.g. STEEL, BRASS, COPPER).
+        description: Product material (e.g. Steel, Brass, Copper).
         data_tests:
           - not_null
       - name: part_size
@@ -36,11 +36,13 @@ models:
       - name: container
         description: Full packaging as defined in the catalog (size and type).
       - name: container_size
-        description: Packaging size (e.g. SM, MED, LG, JUMBO, WRAP).
+        description: Packaging size (Small, Medium, Large, Jumbo, Wrap), decoded from seed_container_size.
         data_tests:
           - not_null
+      - name: container_size_rank
+        description: Order of the packaging size from smallest (1) to largest, to sort sizes in BI. Null for Wrap.
       - name: container_type
-        description: Packaging type (e.g. BOX, CAN, JAR).
+        description: Packaging type (e.g. Box, Can, Jar).
         data_tests:
           - not_null
       - name: retail_price

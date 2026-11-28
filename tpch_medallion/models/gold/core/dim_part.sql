@@ -20,6 +20,7 @@ final as (
         part_size,
         container,
         container_size,
+        container_size_rank,
         container_type,
         retail_price
     from parts

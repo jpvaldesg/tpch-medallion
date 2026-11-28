@@ -19,7 +19,7 @@ final as (
         ord.o_orderstatus as order_status_code,
         ost.order_status,
         cast(split_part(ord.o_orderpriority, '-', 1) as integer) as order_priority_rank,
-        trim(split_part(ord.o_orderpriority, '-', 2)) as order_priority,
+        {{ sentence_case("split_part(ord.o_orderpriority, '-', 2)") }} as order_priority,
         try_to_number(split_part(ord.o_clerk, '#', 2)) as clerk_id,
         ord.o_shippriority as ship_priority,
         cast(ord.o_totalprice as number(12, 2)) as order_total_amount

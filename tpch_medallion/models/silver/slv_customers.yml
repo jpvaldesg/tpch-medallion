@@ -33,7 +33,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['AUTOMOBILE', 'BUILDING', 'FURNITURE', 'HOUSEHOLD', 'MACHINERY']
+                values: ['Automobile', 'Building', 'Furniture', 'Household', 'Machinery']
               config:
                 severity: warn
       - name: account_balance
