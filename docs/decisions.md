@@ -24,10 +24,14 @@ Each entry states the decision, why it was taken and what would change in a prod
 - **Implementation**: privileges are managed as code. dbt grants `select` on every Gold table to `reporter` each time it is built (`+grants` in `dbt_project.yml`); the setup script only grants usage on the schemas. `reporter` can see that Bronze and Silver exist but cannot read them. Note: Snowflake activates all of a user's roles as secondary roles by default, so a user holding both `transformer` and `reporter` keeps transformer privileges; to verify the reporter scope use `use secondary roles none`. Real consumers (BI users, the BI service account) are granted only `reporter`.
 - **Production**: one role per consumer group, masking / row access policies for sensitive data.
 
-## 4. Environment isolation through schema naming
+## 4. One database per environment
 
-- **Decision**: the `generate_schema_name` macro creates `BRONZE` / `SILVER` / `GOLD` in production and `<developer>_BRONZE` / `_SILVER` / `_GOLD` in development and CI.
-- **Why**: several developers and CI runs can work at the same time without overwriting each other or touching production.
+- **Decision**: three databases with the same layer schemas inside:
+  - `TPCH_DEV`: local development. Each developer builds in their own prefixed schemas (`JUANVALDES_BRONZE`, `_SILVER`, `_GOLD`) so several developers can work at the same time.
+  - `TPCH_TST`: CI. Every pull request is built and tested in `BRONZE` / `SILVER` / `GOLD` before it can be merged. It would also host the staging environment of an integration branch.
+  - `TPCH_PRD`: production. Only the deployment pipeline writes here, and it is the only database the `reporter` role can read.
+- **Why**: clear separation between environments, privileges granted per database, cost and usage measurable per environment, and production can be cloned for testing in seconds (`create database tpch_tst clone tpch_prd`, zero-copy). The `generate_schema_name` macro keeps clean layer names in CI and production and only prefixes schemas in development.
+- **Production**: developers would get a role that can write in `TPCH_DEV` and only read `TPCH_TST` / `TPCH_PRD`; the service user would be the only identity able to write in production.
 
 ## 5. Bronze: raw copy plus load audit columns
 
@@ -148,15 +152,16 @@ Each entry states the decision, why it was taken and what would change in a prod
 ## 19. CI/CD with GitHub Actions
 
 - **Decision**: two workflows.
-  - **CI** (`.github/workflows/ci.yml`): on every pull request to `main`, a clean runner installs the pinned dbt version and runs `dbt build --target ci`, which builds and tests every layer in isolated `CI_BRONZE` / `CI_SILVER` / `CI_GOLD` schemas. A failing model or test marks the pull request as failed.
-  - **CD** (`.github/workflows/deploy.yml`): on every merge to `main` (or manually), it runs `dbt build --target prod`, which builds and tests `BRONZE` / `SILVER` / `GOLD`, generates the documentation and stores the production manifest as an artifact.
+  - **CI** (`.github/workflows/ci.yml`): on every pull request to `main`, a clean runner installs the pinned dbt version and runs `dbt build --target ci`, which builds and tests every layer in the test database (`TPCH_TST`). A failing model or test marks the pull request as failed.
+  - **CD** (`.github/workflows/deploy.yml`): on every merge to `main` (or manually), it runs `dbt build --target prod`, which builds and tests `BRONZE` / `SILVER` / `GOLD` in the production database (`TPCH_PRD`), generates the documentation and stores the production manifest as an artifact.
 - **Identity**: the pipeline connects with a dedicated service user (`svc_dbt`, `TYPE = SERVICE`, key-pair only, `transformer` role), separate from any developer. Its private key and passphrase are stored as GitHub Secrets and written to a temporary file only during the run. The CI profile (`tpch_medallion/ci/profiles.yml`) contains no secrets, only environment variable references.
 - **Why**: errors are caught before production; every change to production has a pull request, an author and a test result; deployments are reproducible and do not depend on anyone's machine.
 - **Simplifications and production improvements**:
   - Full build in CI instead of slim CI. At this size a full build takes minutes; with a larger project, `dbt build --select state:modified+ --defer --state <prod manifest>` would build and test only the changed models and their dependants, using the manifest stored by the deploy workflow.
-  - Shared CI schemas with one run at a time (`concurrency`), instead of one schema per pull request plus cleanup.
+  - One CI run at a time on the shared test database (`concurrency`), instead of one isolated schema or clone per pull request plus cleanup.
   - Production credentials in a GitHub environment with protection rules (e.g. manual approval before deploying) and branch protection requiring CI to pass before merging.
   - Linting (SQLFluff) and documentation checks as additional CI steps.
+  - **With several developers: an integration branch and environment.** Feature branches merge into `develop`, which deploys to a staging environment (`TPCH_TST`, refreshed as a zero-copy clone of production so validation runs on production-like data). Once the combined changes are validated (including business validation when needed), `develop` is merged into `main` and deployed to production. Trade-off: safer integration and controlled releases, at the cost of slower delivery and the risk of long-lived branches diverging; keeping feature branches short and merging `main` back into `develop` mitigates it. With a single developer, as in this project, it would add process without adding safety.
 
 ## Backlog — improvements considered, not yet implemented
 
