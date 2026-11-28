@@ -100,7 +100,6 @@ Each entry states the decision, why it was taken and what would change in a prod
   - `warn` when the change is a legitimate business evolution that must be reviewed but must not stop the load: a new market segment.
 - **Why**: a strict gate on everything blocks the platform for normal business changes; a tolerant gate on everything lets errors through. The tax range is deliberately wider than current values (0–25%) to allow regulatory changes while catching input errors such as 0.8 instead of 0.08. The discount range only rejects impossible values (outside 0–100%), because extreme commercial discounts are legitimate.
 
-
 ## 15. Gold star schema design
 
 - **Grain**: `fct_order_lines` has one row per sales order line. It is the most detailed grain available, so any aggregation (order, customer, month, product) can be derived from it without losing information.
@@ -124,12 +123,6 @@ Each entry states the decision, why it was taken and what would change in a prod
   - The fact as an incremental model with `merge` on `order_id` + `line_number`, reprocessing a lookback window long enough to capture late status changes (e.g. the last months of orders), plus a periodic full refresh to correct any drift.
   - Alternatively, `delete+insert` by closed period, so each run rewrites complete periods and is idempotent.
 
-## Backlog — improvements considered, not yet implemented
-
-- **Append-only Bronze to keep the full history of the source.** Each load appends a complete copy of the source (incremental, `append` strategy, protected with `full_refresh: false`) and Silver keeps only the latest load. Nothing is lost when statuses change (e.g. accepted → returned), any past state can be reconstructed by comparing loads, and records deleted in the source disappear from Silver because they are not in the latest load. Alternative with less storage: dbt snapshots storing only changed rows with validity dates. Today Bronze is rebuilt in full, so status history is overwritten: the current use case does not need it, but history that is not captured cannot be recovered later.
-- **Time windows for BI (MTD, YTD, rolling 3 / 12 months).** Belong to the semantic layer (Power BI time intelligence or dbt Semantic Layer cumulative metrics). If needed in the model: offset columns in `dim_date` relative to a reference date, or a separate period bridge table in Gold (different grain, never inside `dim_date`).
-- **SCD type 2 for customer attributes** (e.g. market segment changes), with the surrogate key generated from the customer id and the version start date. Implementation to be reviewed.
-
 ## 17. Customer 360 design (`marketing__customer_360`)
 
 - **Grain and scope**: one row per customer, including customers who never purchased (tested with an equal row count against `dim_customer`). Built on the Gold star, not on Silver, so it uses exactly the same measures as any other consumer.
@@ -151,3 +144,22 @@ Each entry states the decision, why it was taken and what would change in a prod
   - Identifiers are left untouched (`Brand#13`, `Customer#000000001`).
   - Abbreviated packaging sizes are decoded with a seed (`SM` → `Small`) that also provides their order (`container_size_rank`), so sizes can be sorted in BI.
 - **Rounding only at the presentation layer**: Silver and the fact keep full precision, because rounding before aggregating accumulates errors. The customer 360, a final per-customer table, rounds amounts to 2 decimals, ratios to 4 and days to 1. Number formatting (thousand separators, percentages) is left to the BI tool.
+
+## 19. CI/CD with GitHub Actions
+
+- **Decision**: two workflows.
+  - **CI** (`.github/workflows/ci.yml`): on every pull request to `main`, a clean runner installs the pinned dbt version and runs `dbt build --target ci`, which builds and tests every layer in isolated `CI_BRONZE` / `CI_SILVER` / `CI_GOLD` schemas. A failing model or test marks the pull request as failed.
+  - **CD** (`.github/workflows/deploy.yml`): on every merge to `main` (or manually), it runs `dbt build --target prod`, which builds and tests `BRONZE` / `SILVER` / `GOLD`, generates the documentation and stores the production manifest as an artifact.
+- **Identity**: the pipeline connects with a dedicated service user (`svc_dbt`, `TYPE = SERVICE`, key-pair only, `transformer` role), separate from any developer. Its private key and passphrase are stored as GitHub Secrets and written to a temporary file only during the run. The CI profile (`tpch_medallion/ci/profiles.yml`) contains no secrets, only environment variable references.
+- **Why**: errors are caught before production; every change to production has a pull request, an author and a test result; deployments are reproducible and do not depend on anyone's machine.
+- **Simplifications and production improvements**:
+  - Full build in CI instead of slim CI. At this size a full build takes minutes; with a larger project, `dbt build --select state:modified+ --defer --state <prod manifest>` would build and test only the changed models and their dependants, using the manifest stored by the deploy workflow.
+  - Shared CI schemas with one run at a time (`concurrency`), instead of one schema per pull request plus cleanup.
+  - Production credentials in a GitHub environment with protection rules (e.g. manual approval before deploying) and branch protection requiring CI to pass before merging.
+  - Linting (SQLFluff) and documentation checks as additional CI steps.
+
+## Backlog — improvements considered, not yet implemented
+
+- **Append-only Bronze to keep the full history of the source.** Each load appends a complete copy of the source (incremental, `append` strategy, protected with `full_refresh: false`) and Silver keeps only the latest load. Nothing is lost when statuses change (e.g. accepted → returned), any past state can be reconstructed by comparing loads, and records deleted in the source disappear from Silver because they are not in the latest load. Alternative with less storage: dbt snapshots storing only changed rows with validity dates. Today Bronze is rebuilt in full, so status history is overwritten: the current use case does not need it, but history that is not captured cannot be recovered later.
+- **Time windows for BI (MTD, YTD, rolling 3 / 12 months).** Belong to the semantic layer (Power BI time intelligence or dbt Semantic Layer cumulative metrics). If needed in the model: offset columns in `dim_date` relative to a reference date, or a separate period bridge table in Gold (different grain, never inside `dim_date`).
+- **SCD type 2 for customer attributes** (e.g. market segment changes), with the surrogate key generated from the customer id and the version start date. Implementation to be reviewed.

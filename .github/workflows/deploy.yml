@@ -1,0 +1,64 @@
+# continuous deployment: every merge to main is built and tested in production
+# (BRONZE / SILVER / GOLD). it can also be triggered manually from the actions tab.
+name: dbt Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# never run two deployments at the same time; queue them instead of cancelling
+concurrency:
+  group: dbt-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tpch_medallion
+    env:
+      DBT_PROFILES_DIR: ${{ github.workspace }}/tpch_medallion/ci
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PRIVATE_KEY_PATH: /tmp/rsa_key.p8
+      SNOWFLAKE_PRIVATE_KEY_PASSPHRASE: ${{ secrets.SNOWFLAKE_PRIVATE_KEY_PASSPHRASE }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r ../requirements.txt
+
+      - name: Write Snowflake private key
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+        run: |
+          printf '%s\n' "$SNOWFLAKE_PRIVATE_KEY" > /tmp/rsa_key.p8
+          chmod 600 /tmp/rsa_key.p8
+
+      - name: Install dbt packages
+        run: dbt deps
+
+      - name: Build and test all layers in production
+        run: dbt build --target prod
+
+      - name: Generate documentation
+        run: dbt docs generate --target prod --static
+
+      # production artifacts: documentation and manifest (the manifest is the base for slim ci)
+      - name: Upload dbt artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dbt-prod-artifacts
+          path: |
+            tpch_medallion/target/manifest.json
+            tpch_medallion/target/static_index.html

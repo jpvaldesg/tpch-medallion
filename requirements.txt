@@ -1,0 +1,3 @@
+# python dependencies to run the dbt project (local development and ci/cd)
+dbt-core~=1.12.0
+dbt-snowflake~=1.12.0
