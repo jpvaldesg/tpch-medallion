@@ -1,0 +1,113 @@
+version: 2
+
+models:
+  - name: slv_order_lines
+    description: >
+      Sales order lines with business column names, decoded statuses and line-level metrics
+      (revenue, cost, margin and delivery performance). One row per order and line number.
+      This is the single definition of these metrics for every downstream model.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - order_id
+              - line_number
+    columns:
+      - name: order_id
+        description: Sales order the line belongs to.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_orders')
+                field: order_id
+      - name: line_number
+        description: Line number within the order.
+        data_tests:
+          - not_null
+      - name: part_id
+        description: Part sold.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_parts')
+                field: part_id
+      - name: supplier_id
+        description: Supplier that provides the part for this line.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_suppliers')
+                field: supplier_id
+      - name: quantity
+        description: Quantity of units sold.
+      - name: gross_amount
+        description: Gross line amount before discount and tax (quantity × unit price).
+      - name: discount_rate
+        description: >
+          Discount rate applied to the line, as a fraction (0.05 = 5%). Must be between 0% and 100%:
+          extreme commercial discounts are allowed, values outside this range are impossible.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+      - name: tax_rate
+        description: >
+          Tax rate applied to the line, as a fraction (0.08 = 8%). Expected between 0% and 25%:
+          a wider range than current values, to allow regulatory changes while catching input errors.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 0.25
+      - name: return_flag_code
+        description: Return status code as stored in the source system.
+      - name: return_status
+        description: Return status (Returned, Accepted, Pending receipt), decoded from seed_return_flag.
+        data_tests:
+          - not_null
+      - name: line_status_code
+        description: Shipment status code as stored in the source system.
+      - name: line_status
+        description: Shipment status (Closed, Open), decoded from seed_line_status.
+        data_tests:
+          - not_null
+      - name: ship_date
+        description: Date the line was shipped.
+      - name: commit_date
+        description: Delivery date committed to the customer.
+      - name: receipt_date
+        description: Date the customer received the line.
+        data_tests:
+          - date_not_before:
+              arguments:
+                reference_column: ship_date
+      - name: ship_instructions
+        description: Delivery instructions for the shipment.
+      - name: ship_mode
+        description: Transport mode used for the shipment.
+      - name: discount_amount
+        description: Discount given on the line (gross_amount × discount_rate).
+      - name: net_revenue
+        description: Revenue after discount and before tax (gross_amount × (1 − discount_rate)).
+      - name: tax_amount
+        description: Tax charged on the net revenue.
+      - name: supply_cost
+        description: >
+          Cost of the units sold (unit_supply_cost × quantity), using the supplier's current
+          unit cost. It approximates the historical cost, which the source does not keep.
+        data_tests:
+          - not_null
+      - name: gross_margin
+        description: Net revenue minus supply cost.
+      - name: transit_days
+        description: Days between shipment and receipt.
+      - name: delivery_delay_days
+        description: Days between the committed date and the receipt date. Positive values mean late delivery.
+      - name: is_late_delivery
+        description: True when the line was received after the committed date.
+      - name: is_returned
+        description: True when the customer returned the line.

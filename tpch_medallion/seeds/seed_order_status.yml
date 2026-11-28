@@ -1,0 +1,21 @@
+version: 2
+
+seeds:
+  - name: seed_order_status
+    description: >
+      Order fulfilment status codes used by the order management system and their business meaning.
+      Maintained as a versioned mapping so every model decodes the same codes the same way.
+    config:
+      column_types:
+        order_status_code: varchar
+        order_status: varchar
+    columns:
+      - name: order_status_code
+        description: Code as stored in the source system.
+        data_tests:
+          - unique
+          - not_null
+      - name: order_status
+        description: Business description of the code.
+        data_tests:
+          - not_null

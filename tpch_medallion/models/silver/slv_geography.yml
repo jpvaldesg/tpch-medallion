@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: slv_geography
+    description: >
+      Conformed geography. One row per country with the commercial region it belongs to.
+      Defined once so customers and suppliers are always grouped by the same rules.
+    columns:
+      - name: nation_id
+        description: Country identifier.
+        data_tests:
+          - unique
+          - not_null
+      - name: nation_name
+        description: Country name.
+        data_tests:
+          - not_null
+      - name: region_id
+        description: Region identifier.
+        data_tests:
+          - not_null
+      - name: region_name
+        description: Commercial region name.
+        data_tests:
+          - not_null

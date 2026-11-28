@@ -1,0 +1,4 @@
+order_status_code,order_status
+F,Fulfilled
+O,Open
+P,Partially fulfilled

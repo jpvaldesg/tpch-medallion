@@ -1,0 +1,42 @@
+version: 2
+
+models:
+  - name: slv_customers
+    description: >
+      Customer master data with business column names and explicit types.
+      Includes every customer, whether or not they have placed an order.
+    columns:
+      - name: customer_id
+        description: Customer identifier.
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_name
+        description: Customer name.
+      - name: customer_address
+        description: Customer postal address.
+      - name: customer_phone
+        description: Customer phone number, including country prefix.
+      - name: nation_id
+        description: Country of the customer.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_geography')
+                field: nation_id
+      - name: market_segment
+        description: >
+          Market segment the customer is assigned to. The accepted values test is a warning:
+          a new segment created by the business must not stop the load, but should be reviewed.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['AUTOMOBILE', 'BUILDING', 'FURNITURE', 'HOUSEHOLD', 'MACHINERY']
+              config:
+                severity: warn
+      - name: account_balance
+        description: >
+          Account balance as reported by the source system. Kept as a descriptive attribute only:
+          it cannot be reconciled with sales transactions and is not used to build metrics.

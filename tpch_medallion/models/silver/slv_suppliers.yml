@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: slv_suppliers
+    description: Supplier master data with business column names and explicit types.
+    columns:
+      - name: supplier_id
+        description: Supplier identifier.
+        data_tests:
+          - unique
+          - not_null
+      - name: supplier_name
+        description: Supplier name.
+      - name: supplier_address
+        description: Supplier postal address.
+      - name: supplier_phone
+        description: Supplier phone number, including country prefix.
+      - name: nation_id
+        description: Country of the supplier.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_geography')
+                field: nation_id
+      - name: account_balance
+        description: >
+          Account balance as reported by the source system. Kept as a descriptive attribute only:
+          it cannot be reconciled with purchasing transactions and is not used to build metrics.

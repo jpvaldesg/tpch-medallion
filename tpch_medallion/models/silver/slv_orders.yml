@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: slv_orders
+    description: >
+      Sales order headers with business column names, decoded status and the composite
+      priority split into rank and label. One row per sales order.
+    columns:
+      - name: order_id
+        description: Sales order identifier.
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: Customer who placed the order.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('slv_customers')
+                field: customer_id
+      - name: order_date
+        description: Date the order was placed.
+        data_tests:
+          - not_null
+      - name: order_status_code
+        description: Fulfilment status code as stored in the source system.
+      - name: order_status
+        description: Fulfilment status (Fulfilled, Open, Partially fulfilled), decoded from seed_order_status.
+        data_tests:
+          - not_null
+      - name: order_priority_rank
+        description: Priority rank, where 1 is the most urgent.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+                quote: false
+      - name: order_priority
+        description: Priority label (URGENT, HIGH, MEDIUM, NOT SPECIFIED, LOW).
+        data_tests:
+          - not_null
+      - name: clerk_id
+        description: Identifier of the sales clerk who handled the order.
+      - name: ship_priority
+        description: Shipping priority assigned to the order.
+      - name: order_total_amount
+        description: Order total after discounts and including taxes, as calculated by the source system.

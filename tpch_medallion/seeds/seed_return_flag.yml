@@ -1,0 +1,21 @@
+version: 2
+
+seeds:
+  - name: seed_return_flag
+    description: >
+      Return status codes of sales order lines and their business meaning.
+      Maintained as a versioned mapping so every model decodes the same codes the same way.
+    config:
+      column_types:
+        return_flag_code: varchar
+        return_status: varchar
+    columns:
+      - name: return_flag_code
+        description: Code as stored in the source system.
+        data_tests:
+          - unique
+          - not_null
+      - name: return_status
+        description: Business description of the code.
+        data_tests:
+          - not_null

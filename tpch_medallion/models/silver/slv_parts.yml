@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: slv_parts
+    description: >
+      Parts catalog with business column names. The composite product type and packaging
+      are split into separate attributes so they can be filtered and grouped in BI.
+    columns:
+      - name: part_id
+        description: Part identifier.
+        data_tests:
+          - unique
+          - not_null
+      - name: part_name
+        description: Part commercial name.
+      - name: manufacturer
+        description: Manufacturer of the part.
+      - name: brand
+        description: Brand of the part.
+      - name: part_type
+        description: Full product type as defined in the catalog (class, finish and material).
+      - name: part_type_class
+        description: Product class (e.g. ECONOMY, PROMO, STANDARD).
+        data_tests:
+          - not_null
+      - name: part_type_finish
+        description: Product finish (e.g. ANODIZED, POLISHED).
+        data_tests:
+          - not_null
+      - name: part_type_material
+        description: Product material (e.g. STEEL, BRASS, COPPER).
+        data_tests:
+          - not_null
+      - name: part_size
+        description: Size of the part.
+      - name: container
+        description: Full packaging as defined in the catalog (size and type).
+      - name: container_size
+        description: Packaging size (e.g. SM, MED, LG, JUMBO, WRAP).
+        data_tests:
+          - not_null
+      - name: container_type
+        description: Packaging type (e.g. BOX, CAN, JAR).
+        data_tests:
+          - not_null
+      - name: retail_price
+        description: List price of the part.
