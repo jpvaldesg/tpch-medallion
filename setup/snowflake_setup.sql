@@ -52,3 +52,13 @@ use role transformer;
 use warehouse transforming_wh;
 select count(*) as n_rows
 from snowflake_sample_data.tpch_sf1.lineitem;
+
+-- 8. service user for ci/cd (github actions): no password, key-pair only, transformer role
+--    use a key pair different from any developer key. <SERVICE_RSA_PUBLIC_KEY> = content of its .pub file
+create user if not exists svc_dbt
+    type = service
+    default_role = transformer
+    default_warehouse = transforming_wh
+    rsa_public_key = '<SERVICE_RSA_PUBLIC_KEY>'
+    comment = 'dbt service user for github actions ci/cd';
+grant role transformer to user svc_dbt;
