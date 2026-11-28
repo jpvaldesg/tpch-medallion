@@ -49,6 +49,22 @@ Run on 2026-11-28 with the `transformer` role on the `transforming_wh` warehouse
 - `p_container`: two words (e.g. `JUMBO CAN`, `MED DRUM`) → size and container type.
 - `o_orderpriority`: number + label (`1-URGENT`) → priority rank and description.
 
+
+### Customer purchasing behaviour
+
+Days between consecutive orders of the same customer:
+
+| p50 | p75 | p90 | p95 |
+|---:|---:|---:|---:|
+| 96 | 196 | 340 | 458 |
+
+Customer tenure (first order to the last order date in the data) and active lifetime (first to last order), in months:
+
+| Metric | p10 | p50 | p90 |
+|---|---:|---:|---:|
+| Tenure | 65 | 76 | 79 |
+| Active lifetime | 55 | 70 | 76 |
+
 ## Design implications
 
 1. **The source is clean**: no duplicates, no untrimmed text. Silver does not fix data quality issues; it solves **usability and semantics**: cryptic column names (`c_`, `o_`, `l_`), one-letter codes, composite fields and metrics that are not calculated. No quality issues are invented.
@@ -57,7 +73,9 @@ Run on 2026-11-28 with the `transformer` role on the `transforming_wh` warehouse
 4. **Splitting in Silver**: `p_type`, `p_container` and `o_orderpriority` are split into attributes so they can be filtered and grouped in BI.
 5. **`dim_date`**: from 1992-01-01 to 1998-12-31, covering order, ship, commit and receipt dates.
 6. **Customers without orders**: `dim_customer` is built from the customer master data, not from orders, so one third of the customer base is not lost (relevant for activation and inactive-customer analysis).
-7. **Line status combinations**: `R` (returned) and `A` (accepted) only appear with `l_linestatus = F` (closed) → candidate for a business rule test.
+7. **Churn thresholds** are derived from the days between consecutive orders: at risk after 200 days (~p75), churned after 450 days (~p95).
+8. **Tenure is very homogeneous**: almost every customer started purchasing in the first year and is still active close to the end of the data. as a consequence, a margin-per-month-of-tenure metric would rank customers almost exactly like `historical_clv` and is not included.
+9. **Line status combinations**: `R` (returned) and `A` (accepted) only appear with `l_linestatus = F` (closed) → candidate for a business rule test.
 
 ## Pending checks
 
