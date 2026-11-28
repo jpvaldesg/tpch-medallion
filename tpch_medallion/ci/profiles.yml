@@ -3,27 +3,27 @@
 tpch_medallion:
   target: ci
   outputs:
-    # pull request validation: builds every layer in isolated CI_BRONZE / CI_SILVER / CI_GOLD schemas
+    # pull request validation: builds every layer in the test database (TPCH_TST)
     ci:
       type: snowflake
       account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
       user: "{{ env_var('SNOWFLAKE_USER') }}"
       role: transformer
       warehouse: transforming_wh
-      database: tpch_medallion
+      database: tpch_tst
       schema: ci
       threads: 4
       private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH') }}"
       private_key_passphrase: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PASSPHRASE') }}"
 
-    # production deployment: builds BRONZE / SILVER / GOLD (see macro generate_schema_name)
+    # production deployment: builds BRONZE / SILVER / GOLD in the production database (TPCH_PRD)
     prod:
       type: snowflake
       account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
       user: "{{ env_var('SNOWFLAKE_USER') }}"
       role: transformer
       warehouse: transforming_wh
-      database: tpch_medallion
+      database: tpch_prd
       schema: prod
       threads: 4
       private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH') }}"
