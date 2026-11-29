@@ -1,15 +1,6 @@
-Welcome to your new dbt project!
+# tpch_medallion — dbt project
 
-### Using the starter project
+dbt project of the Customer Value Analytics data product. Run every dbt command from this folder.
 
-Try running the following commands:
-- dbt run
-- dbt test
-
-
-### Resources:
-- Learn more about dbt [in the docs](https://docs.getdbt.com/docs/introduction)
-- Check out [Discourse](https://discourse.getdbt.com/) for commonly asked questions and answers
-- Join the [chat](https://community.getdbt.com/) on Slack for live discussions and support
-- Find [dbt events](https://events.getdbt.com) near you
-- Check out [the blog](https://blog.getdbt.com/) for the latest news on dbt's development and best practices
+See the [repository README](../README.md) for the business use case, architecture, setup instructions and conventions,
+and [`docs/decisions.md`](../docs/decisions.md) for the reasoning behind each design decision.
